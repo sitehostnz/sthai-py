@@ -1,14 +1,16 @@
 import warnings
 from base64 import b64encode
 from collections.abc import Mapping, Sequence
+from math import isfinite
 from os import getenv
 from pathlib import Path
 from secrets import token_hex
+from threading import TIMEOUT_MAX
 from typing import Any, TypeVar
 
 import msgspec
 from msgspec import UNSET
-from niquests import request
+from niquests import TimeoutConfiguration, request
 from niquests.exceptions import RequestException
 from niquests.models import Response
 
@@ -28,6 +30,7 @@ from sthai.exceptions import (
     raise_for_status,
 )
 from sthai.models import EmbeddingModel, InferenceModel, RerankingModel
+from sthai.structs.common import Usage
 from sthai.structs.completions import (
     AssistantMessage,
     ChatMessage,
@@ -42,7 +45,6 @@ from sthai.structs.completions import (
     TextContent,
     UserMessage,
 )
-from sthai.structs.common import Usage
 from sthai.structs.embeddings import (
     EmbeddingChatRequest,
     EmbeddingCompletionRequest,
@@ -56,8 +58,11 @@ from sthai.structs.rerank import (
 )
 from sthai.typing import HttpMethod
 
-# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.10
+# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.11
 T = TypeVar("T")
+
+DEFAULT_TIMEOUT = 120.0
+DEFAULT_CONNECT_TIMEOUT = 10.0
 
 # Magic-byte prefixes for the image formats the API accepts
 _IMAGE_MAGIC_BYTES = {
@@ -172,6 +177,25 @@ def _check_dimensions(model: EmbeddingModel | str, dimensions: int | None) -> No
         )
 
 
+def _check_timeout(name: str, seconds: float) -> float:
+    """
+    Validate a timeout in seconds: a positive int or float no larger than
+    the socket layer accepts (threading.TIMEOUT_MAX, about 292 years).
+    """
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not isfinite(seconds)
+        or seconds <= 0
+        or seconds > TIMEOUT_MAX
+    ):
+        raise InputError(
+            f"{name} must be a positive, finite number of seconds"
+            f" (at most {TIMEOUT_MAX:.0f})"
+        )
+    return float(seconds)
+
+
 def _decode(response: Response, type_: type[T]) -> T:
     """Decode a successful response body, wrapping msgspec failures."""
     try:
@@ -199,12 +223,17 @@ class _BaseClient:
         session_pin: str | None = None,
         auto_session: bool = False,
         write_history: bool = True,
+        timeout: float = DEFAULT_TIMEOUT,
+        connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
     ) -> None:
         """
         Create a client. api_key defaults to the STHAI_KEY environment
         variable. session_pin (or auto_session=True to generate one) pins
         requests to a server session; write_history controls whether chat()
-        records conversation turns.
+        records conversation turns. connect_timeout limits connecting, and
+        timeout limits connecting plus each wait for data from the server,
+        both in seconds; a response that keeps arriving slowly can take
+        longer than timeout overall.
         """
         self.fqdn = fqdn
         self.secure = secure
@@ -215,6 +244,8 @@ class _BaseClient:
         if not self._session_pin and auto_session:
             self._session_pin = self._generate_session_pin()
         self._write_history = write_history
+        self._timeout = _check_timeout("timeout", timeout)
+        self._connect_timeout = _check_timeout("connect_timeout", connect_timeout)
         self._chat_history: list[ChatMessage] = []
         self._history_usage: list[Usage] = []
         self._last_response: InferenceResponse | None = None
@@ -246,6 +277,22 @@ class _BaseClient:
         """Generate a fresh random session pin, switch to it, and return it."""
         self._session_pin = self._generate_session_pin()
         return self._session_pin
+
+    def timeout(self) -> float:
+        """The time allowed for connecting plus each wait for data, in seconds."""
+        return self._timeout
+
+    def set_timeout(self, seconds: float) -> None:
+        """Set the time allowed for connecting plus each wait, in seconds."""
+        self._timeout = _check_timeout("timeout", seconds)
+
+    def connect_timeout(self) -> float:
+        """The time allowed to establish a connection, in seconds."""
+        return self._connect_timeout
+
+    def set_connect_timeout(self, seconds: float) -> None:
+        """Set the time allowed to connect for subsequent requests, in seconds."""
+        self._connect_timeout = _check_timeout("connect_timeout", seconds)
 
     def history(self) -> list[dict[str, Any]]:
         """The stored chat turns as role/content message dicts, oldest first."""
@@ -550,6 +597,14 @@ class _BaseClient:
             endpoint = f"/{endpoint}"
         return f"{self._server_url()}{endpoint}"
 
+    def _timeout_config(self) -> TimeoutConfiguration:
+        """
+        The niquests timeout for the next request. urllib3's total is not a
+        wall-clock cap: it bounds connecting, then each socket read gets the
+        time left over, and the clock restarts whenever data arrives.
+        """
+        return TimeoutConfiguration(total=self._timeout, connect=self._connect_timeout)
+
     def _default_headers(self) -> dict[str, str]:
         """The auth (and session pin) headers sent with every request."""
         headers = {"Authorization": f"Bearer {self._api_key}"}
@@ -793,7 +848,11 @@ class Client(_BaseClient):
         headers = self._default_headers() | kwargs.pop("headers", {})
         try:
             return request(
-                method, self._endpoint_url(endpoint), headers=headers, **kwargs
+                method,
+                self._endpoint_url(endpoint),
+                headers=headers,
+                timeout=self._timeout_config(),
+                **kwargs,
             )
         except RequestException as exc:
             raise TransportError(f"request failed: {exc}") from exc

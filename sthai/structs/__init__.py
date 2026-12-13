@@ -54,9 +54,6 @@ from sthai.structs.rerank import (
 )
 
 __all__ = [
-    "ModelCard",
-    "ModelList",
-    "ModelPermission",
     "AssistantMessage",
     "ChatMessage",
     "ContentPart",
@@ -76,6 +73,9 @@ __all__ = [
     "LogProb",
     "LogProbs",
     "LogProbsContent",
+    "ModelCard",
+    "ModelList",
+    "ModelPermission",
     "NamedFunction",
     "NamedToolChoice",
     "PromptTokenUsageInfo",

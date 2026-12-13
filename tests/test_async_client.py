@@ -32,6 +32,17 @@ async def test_healthy(backend: MockBackend, async_client: AsyncClient) -> None:
     assert await async_client.healthy() is True
 
 
+async def test_timeouts_sent(backend: MockBackend) -> None:
+    backend.register("health")
+    custom = AsyncClient(api_key="test-key", timeout=300, connect_timeout=2.5)
+    await custom.healthy()
+    assert backend.last_timeout.total == 300.0
+    assert backend.last_timeout.connect_timeout == 2.5
+    custom.set_timeout(45)
+    await custom.healthy()
+    assert backend.last_timeout.total == 45.0
+
+
 async def test_models(backend: MockBackend, async_client: AsyncClient) -> None:
     fixture = backend.register("models")
     models = await async_client.models()

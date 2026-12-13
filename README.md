@@ -23,7 +23,7 @@ Qwen 3.6 27B (`Qwen/Qwen3.6-27B`) is deprecated, and Qwen 3.8 27B replaces it as
 
 ## Installation
 
-Requires Python 3.10+. Install from [PyPI](https://pypi.org/project/sthai/):
+Requires Python 3.11+. Install from [PyPI](https://pypi.org/project/sthai/):
 
 ```bash
 pip install sthai
@@ -206,6 +206,20 @@ asyncio.run(main())
 ```
 
 Async is most useful for concurrent fan-out, such as `asyncio.gather` over many `embed()` or `rerank()` calls.
+
+### Timeouts
+
+Connecting may take up to 10 seconds (`connect_timeout`). `timeout`, 120 seconds by default, limits connecting plus each wait for data from the server: once connected, every pause in the response may last as long as the time that's left. A response that keeps arriving slowly can therefore take longer than `timeout` overall. Unlike the PHP client, `timeout` isn't a hard cap on the whole request. Both are configurable, in seconds, on either client:
+
+```python
+from sthai import Client
+
+client = Client(timeout=300, connect_timeout=5)
+client.set_timeout(600)  # applies from the next request
+print(client.timeout(), client.connect_timeout())  # 600.0 5.0
+```
+
+A request that runs out of time raises `TransportError`.
 
 ### Error handling
 

@@ -27,7 +27,7 @@ from sthai.structs.models import ModelCard
 from sthai.structs.rerank import RerankResponse, ScoreMultiModalParam
 from sthai.typing import HttpMethod
 
-# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.10
+# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.11
 T = TypeVar("T")
 
 
@@ -274,7 +274,11 @@ class AsyncClient(_BaseClient):
             return cast(
                 Response,
                 await arequest(
-                    method, self._endpoint_url(endpoint), headers=headers, **kwargs
+                    method,
+                    self._endpoint_url(endpoint),
+                    headers=headers,
+                    timeout=self._timeout_config(),
+                    **kwargs,
                 ),
             )
         except RequestException as exc:
