@@ -23,7 +23,7 @@ Qwen 3.6 27B (`Qwen/Qwen3.6-27B`) is deprecated, and Qwen 3.8 27B replaces it as
 
 ## Installation
 
-Requires Python 3.10+. Install from [PyPI](https://pypi.org/project/sthai/):
+Requires Python 3.11+. Install from [PyPI](https://pypi.org/project/sthai/):
 
 ```bash
 pip install sthai

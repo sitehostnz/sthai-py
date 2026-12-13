@@ -28,6 +28,7 @@ from sthai.exceptions import (
     raise_for_status,
 )
 from sthai.models import EmbeddingModel, InferenceModel, RerankingModel
+from sthai.structs.common import Usage
 from sthai.structs.completions import (
     AssistantMessage,
     ChatMessage,
@@ -42,7 +43,6 @@ from sthai.structs.completions import (
     TextContent,
     UserMessage,
 )
-from sthai.structs.common import Usage
 from sthai.structs.embeddings import (
     EmbeddingChatRequest,
     EmbeddingCompletionRequest,
@@ -56,7 +56,7 @@ from sthai.structs.rerank import (
 )
 from sthai.typing import HttpMethod
 
-# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.10
+# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.11
 T = TypeVar("T")
 
 # Magic-byte prefixes for the image formats the API accepts

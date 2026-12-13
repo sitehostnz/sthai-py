@@ -17,7 +17,7 @@ from msgspec import UNSET, Struct, UnsetType, field
 from sthai.exceptions import ResponseParseError
 from sthai.structs.common import InferenceOutput, Usage
 
-# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.10
+# TypeVar rather than PEP 695 syntax to stay compatible with Python 3.11
 T = TypeVar("T")
 
 # --- Shared tool-call structs (request assistant messages and responses) ---

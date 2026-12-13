@@ -17,7 +17,7 @@ import json
 import struct
 import zlib
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from msgspec import Struct
 from niquests.models import Response
@@ -68,7 +68,7 @@ def tiny_png(width: int = 4, height: int = 4) -> bytes:
 class RecordingClient(Client):
     """Client that records every exchange passing through _make_request."""
 
-    records: list[dict[str, Any]] = []
+    records: ClassVar[list[dict[str, Any]]] = []
 
     def _make_request(
         self, method: HttpMethod, endpoint: str, **kwargs: Any
