@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - 2026-12-14
+
+### Added
+
+- `timeout` and `connect_timeout` keyword arguments on both clients, readable and settable via `timeout()`, `set_timeout()`, `connect_timeout()` and `set_connect_timeout()`. (#13)
+- Python 3.15 support. (#13)
+
+### Changed
+
+- **Breaking:** the minimum supported Python version is now 3.11, as Python 3.10 reached end of life in October 2026. (#13)
+- Requests now default to a 10 second connect limit and a 120 second limit on connecting plus each wait for data, replacing niquests' default of 120 seconds for each. A response that keeps arriving slowly can still exceed it. (#13)
+- Minimum dependency versions are now msgspec 0.23.0 and niquests 3.21.5. (#13)
+
 ## [1.3.0] - 2026-10-07
 
 ### Added

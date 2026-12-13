@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
+from niquests import TimeoutConfiguration
 
 from sthai.async_client import AsyncClient
 from sthai.client import Client
@@ -49,6 +50,8 @@ class Call:
     headers: dict[str, str]
     # The request body decoded from JSON, or None for body-less requests
     body: Any
+    # The niquests timeout passed with the request
+    timeout: TimeoutConfiguration | None = None
 
 
 class MockBackend:
@@ -85,6 +88,12 @@ class MockBackend:
     def last_call(self) -> Call:
         return self.calls[-1]
 
+    @property
+    def last_timeout(self) -> TimeoutConfiguration:
+        timeout = self.last_call.timeout
+        assert timeout is not None, "request sent without a timeout"
+        return timeout
+
     def handle(self, method: Any, url: str, **kwargs: Any) -> FakeResponse:
         """Replacement for niquests.request: replay the registered route."""
         path = urlsplit(url).path
@@ -96,6 +105,7 @@ class MockBackend:
                 path=path,
                 headers=dict(kwargs.get("headers") or {}),
                 body=json.loads(data) if data else None,
+                timeout=kwargs.get("timeout"),
             )
         )
         route = self._routes.get((str(method), path))

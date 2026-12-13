@@ -274,7 +274,11 @@ class AsyncClient(_BaseClient):
             return cast(
                 Response,
                 await arequest(
-                    method, self._endpoint_url(endpoint), headers=headers, **kwargs
+                    method,
+                    self._endpoint_url(endpoint),
+                    headers=headers,
+                    timeout=self._timeout_config(),
+                    **kwargs,
                 ),
             )
         except RequestException as exc:
